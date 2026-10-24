@@ -1,3 +1,3 @@
 # docs
 
-Project documentation: 30-day implementation plan (`project-plan-30-days.docx`) and, later, the architecture diagram and demo notes.
+Project documentation: the architecture diagram (`architecture.png`) and, later, demo notes.
