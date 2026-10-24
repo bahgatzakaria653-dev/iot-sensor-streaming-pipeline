@@ -67,13 +67,3 @@ Run instructions for the generator, the streaming jobs, and the dashboard will b
 ## Data-quality rules
 
 Invalid records (missing fields, wrong types, impossible values, unknown status, duplicates) are routed to a separate `rejected` table with a rejection reason. Valid records with unusually high or low readings are kept and raise an alert. The full rule list will be documented here once implemented.
-
-## Roadmap
-
-- [x] Project structure and local environment (Docker Compose)
-- [ ] Event generator and Kafka producer
-- [ ] Streaming processing: validation, threshold detection, windowed aggregation
-- [ ] Storage layer and data-quality rules
-- [ ] Live dashboard
-- [ ] Abnormal-event demo and documentation
-- [ ] Optional: compare current machine behavior against historical performance
