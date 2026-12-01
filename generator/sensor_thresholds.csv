@@ -1,0 +1,41 @@
+device_id,machine_type,sensor,unit,normal_min,normal_max,warn_low,warn_high,crit_low,crit_high,physical_min,physical_max
+M-001,CNC Milling Machine,temperature,C,65.0,80.0,,85.0,,95.0,-50,300
+M-001,CNC Milling Machine,vibration,mm/s,1.0,2.5,,3.5,,5.0,0,50
+M-001,CNC Milling Machine,rpm,RPM,1400,1600,1250,1750,1100,1900,0,6000
+M-001,CNC Milling Machine,torque,Nm,35.0,48.0,,55.0,,65.0,0,500
+M-002,Centrifugal Water Pump,pressure,bar,5.5,6.8,4.5,7.5,3.5,8.5,0,400
+M-002,Centrifugal Water Pump,flow_rate,L/min,180,220,150,240,120,260,0,2000
+M-002,Centrifugal Water Pump,temperature,C,45.0,60.0,,70.0,,85.0,-50,300
+M-002,Centrifugal Water Pump,vibration,mm/s,1.2,2.8,,4.0,,6.0,0,50
+M-003,Rotary Screw Air Compressor,pressure,bar,7.0,8.5,6.0,9.2,5.0,10.0,0,400
+M-003,Rotary Screw Air Compressor,temperature,C,75.0,90.0,,98.0,,110.0,-50,300
+M-003,Rotary Screw Air Compressor,current,A,28.0,34.0,,38.0,,44.0,0,500
+M-003,Rotary Screw Air Compressor,vibration,mm/s,1.5,3.0,,4.2,,6.0,0,50
+M-004,3-Phase Induction Motor,current,A,18.0,22.0,,25.0,,30.0,0,500
+M-004,3-Phase Induction Motor,voltage,V,380,410,360,425,340,440,0,1000
+M-004,3-Phase Induction Motor,temperature,C,60.0,78.0,,85.0,,100.0,-50,300
+M-004,3-Phase Induction Motor,vibration,mm/s,0.8,2.0,,3.2,,4.8,0,50
+M-004,3-Phase Induction Motor,rpm,RPM,1450,1500,1400,,1350,,0,6000
+M-005,Industrial Steam Boiler,temperature,C,165.0,185.0,,195.0,,210.0,-50,300
+M-005,Industrial Steam Boiler,pressure,bar,8.0,10.0,6.5,11.2,5.0,12.5,0,400
+M-005,Industrial Steam Boiler,flow_rate,L/min,90,115,75,,60,,0,2000
+M-006,Hydraulic Press Machine,pressure,bar,140.0,165.0,125.0,180.0,100.0,200.0,0,400
+M-006,Hydraulic Press Machine,temperature,C,40.0,55.0,,65.0,,75.0,-50,300
+M-006,Hydraulic Press Machine,vibration,mm/s,2.0,3.8,,5.0,,7.0,0,50
+M-006,Hydraulic Press Machine,current,A,40.0,50.0,,56.0,,65.0,0,500
+M-007,Industrial Cooling Chiller,temperature,C,6.0,10.0,,13.0,,17.0,-50,300
+M-007,Industrial Cooling Chiller,pressure,bar,3.0,4.2,2.4,5.0,1.8,6.0,0,400
+M-007,Industrial Cooling Chiller,flow_rate,L/min,240,280,210,,180,,0,2000
+M-007,Industrial Cooling Chiller,current,A,32.0,38.0,,43.0,,50.0,0,500
+M-008,Heavy-Duty Conveyor Belt,rpm,RPM,55,65,45,72,35,80,0,6000
+M-008,Heavy-Duty Conveyor Belt,current,A,10.0,14.0,,17.0,,21.0,0,500
+M-008,Heavy-Duty Conveyor Belt,vibration,mm/s,1.0,2.2,,3.5,,5.0,0,50
+M-008,Heavy-Duty Conveyor Belt,temperature,C,45.0,60.0,,70.0,,85.0,-50,300
+M-009,Industrial Exhaust Fan / Blower,vibration,mm/s,1.5,3.0,,4.5,,6.5,0,50
+M-009,Industrial Exhaust Fan / Blower,rpm,RPM,1150,1250,1050,1320,950,1400,0,6000
+M-009,Industrial Exhaust Fan / Blower,current,A,14.0,17.5,,20.0,,24.0,0,500
+M-009,Industrial Exhaust Fan / Blower,temperature,C,50.0,65.0,,75.0,,88.0,-50,300
+M-010,Automated Packaging Unit,temperature,C,145.0,160.0,135.0,170.0,125.0,180.0,-50,300
+M-010,Automated Packaging Unit,pressure,bar,5.0,6.2,4.2,6.8,3.5,7.5,0,400
+M-010,Automated Packaging Unit,rpm,RPM,80,95,65,105,50,115,0,6000
+M-010,Automated Packaging Unit,voltage,V,220,235,205,245,190,255,0,1000
