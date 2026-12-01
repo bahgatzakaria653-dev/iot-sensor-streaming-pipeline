@@ -19,14 +19,11 @@ from datetime import datetime, timedelta, timezone
 
 try:
     SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-except NameError:                 # e.g. Google Colab
+except NameError:                 
     SCRIPT_DIR = os.getcwd()
 
-# ==============================================================================
-# 1) الإعدادات (Settings) - تقدر تعدّلها هنا أو من الـ terminal
-# ==============================================================================
 MODE = "console"              # "console" = print on screen | "kafka" = send to Kafka
-DEMO_DEVICE = None            # e.g. "M-001": that machine heats up slowly, again and again
+DEMO_DEVICE = None            
 KAFKA_BROKER = "localhost:9092"
 KAFKA_TOPIC = "iot.raw"
 
@@ -36,8 +33,7 @@ SCENARIO_PROBABILITY = 0.0005 # chance per machine per round of starting a failu
 BAD_DATA_PROBABILITY = 0.015  # chance of a deliberately broken record (tests validation)
 DUPLICATE_PROBABILITY = 0.01  # chance of sending the same record twice
 
-# ==============================================================================
-# 2) الماكينات والحساسات
+
 # For each sensor: (normal_min, normal_max, warn_low, warn_high, crit_low, crit_high)
 # None = no limit on that side. Values marked [Estimated] in the spec are assumptions.
 # ==============================================================================
@@ -66,30 +62,36 @@ MACHINES_CONFIG = {
         "temperature": (60.0, 78.0, None, 85.0, None, 100.0),
         "vibration":   (0.8, 2.0, None, 3.2, None, 4.8),
         "rpm":         (1450, 1500, 1400, None, 1350, None)}},
+    
     "M-005": {"machine_type": "Industrial Steam Boiler", "sensors": {
         "temperature": (165.0, 185.0, None, 195.0, None, 210.0),
         "pressure":    (8.0, 10.0, 6.5, 11.2, 5.0, 12.5),
         "flow_rate":   (90, 115, 75, None, 60, None)}},
+    
     "M-006": {"machine_type": "Hydraulic Press Machine", "sensors": {
         "pressure":    (140.0, 165.0, 125.0, 180.0, 100.0, 200.0),
         "temperature": (40.0, 55.0, None, 65.0, None, 75.0),
         "vibration":   (2.0, 3.8, None, 5.0, None, 7.0),
         "current":     (40.0, 50.0, None, 56.0, None, 65.0)}},
+    
     "M-007": {"machine_type": "Industrial Cooling Chiller", "sensors": {
         "temperature": (6.0, 10.0, None, 13.0, None, 17.0),
         "pressure":    (3.0, 4.2, 2.4, 5.0, 1.8, 6.0),
         "flow_rate":   (240, 280, 210, None, 180, None),
         "current":     (32.0, 38.0, None, 43.0, None, 50.0)}},
+    
     "M-008": {"machine_type": "Heavy-Duty Conveyor Belt", "sensors": {
         "rpm":         (55, 65, 45, 72, 35, 80),
         "current":     (10.0, 14.0, None, 17.0, None, 21.0),
         "vibration":   (1.0, 2.2, None, 3.5, None, 5.0),
         "temperature": (45.0, 60.0, None, 70.0, None, 85.0)}},
+    
     "M-009": {"machine_type": "Industrial Exhaust Fan / Blower", "sensors": {
         "vibration":   (1.5, 3.0, None, 4.5, None, 6.5),
         "rpm":         (1150, 1250, 1050, 1320, 950, 1400),
         "current":     (14.0, 17.5, None, 20.0, None, 24.0),
         "temperature": (50.0, 65.0, None, 75.0, None, 88.0)}},
+    
     "M-010": {"machine_type": "Automated Packaging Unit", "sensors": {
         "temperature": (145.0, 160.0, 135.0, 170.0, 125.0, 180.0),
         "pressure":    (5.0, 6.2, 4.2, 6.8, 3.5, 7.5),
@@ -111,8 +113,7 @@ PHYSICAL_RANGES = {"temperature": (-50, 300), "vibration": (0, 50), "pressure": 
 # Failure scenarios from the spec: (rounds to build up, rounds to hold)
 SCENARIO_TIMING = {"drift": (20, 8), "pressure_drop": (3, 8), "jam": (2, 8)}
 
-# ==============================================================================
-# 3) الحالة الداخلية
+
 # ==============================================================================
 sensor_state = {}      # (device, sensor) -> last value (readings move smoothly)
 active_scenarios = {}  # device -> running failure scenario
@@ -154,7 +155,6 @@ def push_low(rules):
     return rules[4] * 0.88 if rules[4] is not None else rules[0] * 0.6
 
 
-# ------------------------------------------------------------------------------
 # Failure scenarios (section 3 of the spec)
 #   drift          : temperature (and vibration) slowly climb until Warning then Critical
 #   pressure_drop  : pressure falls below the critical limit while current spikes
@@ -228,8 +228,6 @@ def maybe_start_scenario(device_id):
     if random.random() < SCENARIO_PROBABILITY:
         start_scenario(device_id, random.choice(eligible_scenarios(device_id)))
 
-
-# ------------------------------------------------------------------------------
 # One reading
 # ------------------------------------------------------------------------------
 def generate_machine_reading(device_id):
@@ -290,7 +288,6 @@ def generate_machine_reading(device_id):
     }
 
 
-# ------------------------------------------------------------------------------
 # Deliberately broken records (to prove the validation step works)
 # Returns a dict, or a broken string for the "malformed_json" case.
 # ------------------------------------------------------------------------------
@@ -318,7 +315,6 @@ def inject_corrupted_reading(valid_record):
     return bad
 
 
-# ------------------------------------------------------------------------------
 # Export thresholds so Spark / the database use the SAME numbers as the simulator
 # ------------------------------------------------------------------------------
 def export_config(path="sensor_thresholds.csv"):
@@ -336,8 +332,7 @@ def export_config(path="sensor_thresholds.csv"):
 
 
 # ==============================================================================
-# 4) التشغيل
-# ==============================================================================
+
 def main():
     global MODE, DEMO_DEVICE, SPIKE_PROBABILITY, SCENARIO_PROBABILITY, BAD_DATA_PROBABILITY
     ap = argparse.ArgumentParser(description="Industrial IoT simulator")
