@@ -85,7 +85,6 @@ python simulator.py --rounds 5 --interval 0 --seed 1
 
 `status` is the worst state among the machine's sensors: `FAULT` if any sensor passes its critical limit, `WARNING` if any passes its warning limit, otherwise `RUNNING`.
 
-More detail: [docs/event_schema.md](../docs/event_schema.md).
 
 ## How readings behave
 
