@@ -23,7 +23,7 @@ except NameError:                 # e.g. Google Colab
     SCRIPT_DIR = os.getcwd()
 
 # ==============================================================================
-MODE = "kafka"            # "console" = print on screen | "kafka" = send to Kafka
+MODE = "console"            # "console" = print on screen | "kafka" = send to Kafka
 DEMO_DEVICE = None            # e.g. "M-001": that machine heats up slowly, again and again
 KAFKA_BROKER = "localhost:9092"
 KAFKA_TOPIC = "iot.raw"
