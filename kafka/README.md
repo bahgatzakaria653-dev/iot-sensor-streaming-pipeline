@@ -55,7 +55,3 @@ Use `docker compose down` to remove the container too. After `down` the topic mu
 ## Status
 
 Verified locally: simulator messages arrive in `iot.raw`.
-
-## Open question
-
-`.env.example` contains `KAFKA_TOPIC=sensor-events`, but the simulator and these instructions use `iot.raw`. The team should agree on one topic name before the stream-processing job is built.
