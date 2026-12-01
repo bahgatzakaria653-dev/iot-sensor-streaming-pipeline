@@ -142,7 +142,7 @@ The tests check that threshold limits are consistent, that normal operation rais
 
 ## Known limitations
 
-- Kafka mode has not yet been tested against a running Kafka broker. Console mode and the unit tests have been tested.
+
 - Threshold values are assumptions for simulation. Each one should be documented as dataset-informed or estimated.
 - Timestamps are UTC. The dashboard should convert them to local time for display.
 - Seven machines do not have all of temperature, pressure and vibration. This is intentional because real machines carry different sensors.
