@@ -73,7 +73,7 @@ Fields and meaning: [docs/event_schema.md](../docs/event_schema.md). Spark reads
 |---|---|
 | Simulator sends to the Eventstream, events visible in the preview | Verified |
 | Spark notebook reads from the Eventstream (memory sink) | Verified |
-| `fabric_consume_check.py` | Written, not yet run on the real Eventstream |
+| `fabric_consume_check.py` |  Verified |
 
 ## Known limitations
 
