@@ -1,19 +1,3 @@
-"""
-Checks that events reach your Fabric Eventstream and can be READ through its Kafka endpoint.
-No Spark and no Java needed - just Python.
-
-Setup: add these to your .env file (values come from the Eventstream's custom endpoint DESTINATION,
-Kafka tab -> SAS Key Authentication; the consumer group is on the Basic page):
-  FABRIC_CONSUME_BOOTSTRAP_SERVERS=...
-  FABRIC_CONSUME_TOPIC=...
-  FABRIC_CONSUME_CONNECTION_STRING="..."
-  FABRIC_CONSUME_GROUP=...          (optional)
-
-Install: pip install confluent-kafka python-dotenv
-Run:     python fabric_consume_check.py             (waits up to 30 seconds, prints what arrives)
-         python fabric_consume_check.py --seconds 60 --max-messages 50
-Start the simulator in another window:  python simulator.py --mode fabric
-"""
 import argparse
 import json
 import os
