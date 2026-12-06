@@ -124,6 +124,27 @@ class CorruptionTests(unittest.TestCase):
         self.assertEqual(len(kinds), 7)
 
 
+class FabricConfigTests(unittest.TestCase):
+    ENV = {"FABRIC_BOOTSTRAP_SERVERS": "example.servicebus.windows.net:9093",
+           "FABRIC_TOPIC": "es_test", "FABRIC_CONNECTION_STRING": "Endpoint=sb://x/;Key=1"}
+
+    def test_config_values(self):
+        conf, topic = S.fabric_config_from_env(self.ENV)
+        self.assertEqual(topic, "es_test")
+        self.assertEqual(conf["security.protocol"], "SASL_SSL")
+        self.assertEqual(conf["sasl.mechanism"], "PLAIN")
+        self.assertEqual(conf["sasl.username"], "$ConnectionString")
+        self.assertEqual(conf["sasl.password"], self.ENV["FABRIC_CONNECTION_STRING"])
+
+    def test_missing_values_are_reported_by_name_only(self):
+        env = dict(self.ENV)
+        del env["FABRIC_TOPIC"]
+        with self.assertRaises(ValueError) as ctx:
+            S.fabric_config_from_env(env)
+        self.assertIn("FABRIC_TOPIC", str(ctx.exception))
+        self.assertNotIn("Endpoint=", str(ctx.exception))
+
+
 class ExportTests(unittest.TestCase):
     def test_export_has_one_row_per_machine_sensor(self):
         path = os.path.join(tempfile.mkdtemp(), "t.csv")

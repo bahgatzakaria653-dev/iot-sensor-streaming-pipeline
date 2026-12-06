@@ -4,6 +4,7 @@ Industrial IoT Simulator - 10 machines, each with its own sensors.
 Run it:   python simulator.py                      (prints readings on screen)
 Demo:     python simulator.py --demo M-001         (one machine heats up slowly)
 Kafka:    python simulator.py --mode kafka         (needs Kafka running + pip install kafka-python)
+Fabric:   python simulator.py --mode fabric        (Microsoft Fabric Eventstream; needs .env + pip install -r requirements-fabric.txt)
 Trigger:  python simulator.py --trigger jam:M-004  (start a failure scenario: drift | pressure_drop | jam)
 Export:   python simulator.py --export-config      (writes sensor_thresholds.csv for Spark / the database)
 """
@@ -22,8 +23,9 @@ try:
 except NameError:                 # e.g. Google Colab
     SCRIPT_DIR = os.getcwd()
 
+
 # ==============================================================================
-MODE = "console"            # "console" = print on screen | "kafka" = send to Kafka
+MODE = "console"              # "console" = print on screen | "kafka" = local Kafka | "fabric" = Fabric Eventstream
 DEMO_DEVICE = None            # e.g. "M-001": that machine heats up slowly, again and again
 KAFKA_BROKER = "localhost:9092"
 KAFKA_TOPIC = "iot.raw"
@@ -44,55 +46,46 @@ MACHINES_CONFIG = {
         "vibration":   (1.0, 2.5, None, 3.5, None, 5.0),
         "rpm":         (1400, 1600, 1250, 1750, 1100, 1900),
         "torque":      (35.0, 48.0, None, 55.0, None, 65.0)}},
-        
     "M-002": {"machine_type": "Centrifugal Water Pump", "sensors": {
         "pressure":    (5.5, 6.8, 4.5, 7.5, 3.5, 8.5),
         "flow_rate":   (180, 220, 150, 240, 120, 260),
         "temperature": (45.0, 60.0, None, 70.0, None, 85.0),
         "vibration":   (1.2, 2.8, None, 4.0, None, 6.0)}},
-
     "M-003": {"machine_type": "Rotary Screw Air Compressor", "sensors": {
         "pressure":    (7.0, 8.5, 6.0, 9.2, 5.0, 10.0),
         "temperature": (75.0, 90.0, None, 98.0, None, 110.0),
         "current":     (28.0, 34.0, None, 38.0, None, 44.0),
         "vibration":   (1.5, 3.0, None, 4.2, None, 6.0)}},
-
     "M-004": {"machine_type": "3-Phase Induction Motor", "sensors": {
         "current":     (18.0, 22.0, None, 25.0, None, 30.0),
         "voltage":     (380, 410, 360, 425, 340, 440),
         "temperature": (60.0, 78.0, None, 85.0, None, 100.0),
         "vibration":   (0.8, 2.0, None, 3.2, None, 4.8),
         "rpm":         (1450, 1500, 1400, None, 1350, None)}},
-
     "M-005": {"machine_type": "Industrial Steam Boiler", "sensors": {
         "temperature": (165.0, 185.0, None, 195.0, None, 210.0),
         "pressure":    (8.0, 10.0, 6.5, 11.2, 5.0, 12.5),
         "flow_rate":   (90, 115, 75, None, 60, None)}},
-
     "M-006": {"machine_type": "Hydraulic Press Machine", "sensors": {
         "pressure":    (140.0, 165.0, 125.0, 180.0, 100.0, 200.0),
         "temperature": (40.0, 55.0, None, 65.0, None, 75.0),
         "vibration":   (2.0, 3.8, None, 5.0, None, 7.0),
         "current":     (40.0, 50.0, None, 56.0, None, 65.0)}},
-
     "M-007": {"machine_type": "Industrial Cooling Chiller", "sensors": {
         "temperature": (6.0, 10.0, None, 13.0, None, 17.0),
         "pressure":    (3.0, 4.2, 2.4, 5.0, 1.8, 6.0),
         "flow_rate":   (240, 280, 210, None, 180, None),
         "current":     (32.0, 38.0, None, 43.0, None, 50.0)}},
-
     "M-008": {"machine_type": "Heavy-Duty Conveyor Belt", "sensors": {
         "rpm":         (55, 65, 45, 72, 35, 80),
         "current":     (10.0, 14.0, None, 17.0, None, 21.0),
         "vibration":   (1.0, 2.2, None, 3.5, None, 5.0),
         "temperature": (45.0, 60.0, None, 70.0, None, 85.0)}},
-
     "M-009": {"machine_type": "Industrial Exhaust Fan / Blower", "sensors": {
         "vibration":   (1.5, 3.0, None, 4.5, None, 6.5),
         "rpm":         (1150, 1250, 1050, 1320, 950, 1400),
         "current":     (14.0, 17.5, None, 20.0, None, 24.0),
         "temperature": (50.0, 65.0, None, 75.0, None, 88.0)}},
-
     "M-010": {"machine_type": "Automated Packaging Unit", "sensors": {
         "temperature": (145.0, 160.0, 135.0, 170.0, 125.0, 180.0),
         "pressure":    (5.0, 6.2, 4.2, 6.8, 3.5, 7.5),
@@ -154,7 +147,6 @@ def push_high(rules):
 
 def push_low(rules):
     return rules[4] * 0.88 if rules[4] is not None else rules[0] * 0.6
-
 
 # Failure scenarios (section 3 of the spec)
 #   drift          : temperature (and vibration) slowly climb until Warning then Critical
@@ -289,7 +281,6 @@ def generate_machine_reading(device_id):
         "status": overall_status,
     }
 
-
 # Deliberately broken records (to prove the validation step works)
 # Returns a dict, or a broken string for the "malformed_json" case.
 # ------------------------------------------------------------------------------
@@ -333,11 +324,30 @@ def export_config(path="sensor_thresholds.csv"):
     print(f"[INFO] Wrote {path}")
 
 
+def fabric_config_from_env(env=None):
+    """Connection details for a Microsoft Fabric Eventstream (custom endpoint, Kafka protocol).
+    Values come from environment variables (normally from the .env file), never from the code."""
+    env = os.environ if env is None else env
+    names = ["FABRIC_BOOTSTRAP_SERVERS", "FABRIC_TOPIC", "FABRIC_CONNECTION_STRING"]
+    values = {n: (env.get(n) or "").strip() for n in names}
+    missing = [n for n in names if not values[n]]
+    if missing:
+        raise ValueError("Missing in .env: " + ", ".join(missing))
+    conf = {
+        "bootstrap.servers": values["FABRIC_BOOTSTRAP_SERVERS"],
+        "security.protocol": "SASL_SSL",
+        "sasl.mechanism": "PLAIN",
+        "sasl.username": "$ConnectionString",
+        "sasl.password": values["FABRIC_CONNECTION_STRING"],
+        "client.id": "iot-simulator",
+    }
+    return conf, values["FABRIC_TOPIC"]
+
 # ==============================================================================
 def main():
     global MODE, DEMO_DEVICE, SPIKE_PROBABILITY, SCENARIO_PROBABILITY, BAD_DATA_PROBABILITY
     ap = argparse.ArgumentParser(description="Industrial IoT simulator")
-    ap.add_argument("--mode", choices=["console", "kafka"], default=MODE)
+    ap.add_argument("--mode", choices=["console", "kafka", "fabric"], default=MODE)
     ap.add_argument("--demo", default=DEMO_DEVICE, help="device id to heat up on purpose, e.g. M-001")
     ap.add_argument("--interval", type=float, default=INTERVAL_SECONDS)
     ap.add_argument("--broker", default=KAFKA_BROKER)
@@ -397,11 +407,47 @@ def main():
             print("        Is Kafka running?  Try:  docker compose ps")
             return
         print(f"[INFO] Connected to Kafka at {args.broker} | topic '{args.topic}'")
+    elif MODE == "fabric":
+        try:
+            from dotenv import load_dotenv
+            load_dotenv()
+        except ImportError:
+            print("[WARN] python-dotenv is not installed; using system environment variables only.")
+        try:
+            from confluent_kafka import Producer
+        except ImportError:
+            print("[ERROR] confluent-kafka is not installed. Run:  pip install -r requirements-fabric.txt")
+            return
+        try:
+            fabric_conf, args.topic = fabric_config_from_env()
+        except ValueError as e:
+            print(f"[ERROR] {e}")
+            return
+        producer = Producer(fabric_conf)
+        print(f"[INFO] Sending to Fabric Eventstream | topic '{args.topic}' (Ctrl+C to stop)")
     else:
         print("[INFO] Starting 10-machine IoT simulator in CONSOLE mode (Ctrl+C to stop)...")
 
+    delivery = Counter()
+
+    def on_delivery(err, msg):
+        if err is not None:
+            delivery["failed"] += 1
+            if delivery["failed"] <= 3:
+                print(f"[ERROR] Delivery failed: {err}")
+        else:
+            delivery["delivered"] += 1
+
     def emit(device_id, record):
-        if producer:
+        if MODE == "fabric":
+            payload = record if isinstance(record, str) else json.dumps(record)
+            try:
+                producer.produce(args.topic, key=device_id, value=payload, on_delivery=on_delivery)
+            except BufferError:                      # local queue is full: let it drain, then retry
+                producer.poll(1)
+                producer.produce(args.topic, key=device_id, value=payload, on_delivery=on_delivery)
+            producer.poll(0)
+        elif producer:
             producer.send(args.topic, key=device_id, value=record)
         else:
             print(record if isinstance(record, str) else json.dumps(record))
@@ -420,7 +466,10 @@ def main():
                 if isinstance(record, dict) and random.random() < DUPLICATE_PROBABILITY:
                     emit(device_id, record)          # exact duplicate (same event_id)
                     stats["duplicates"] += 1
-            if producer:
+            if MODE == "fabric":
+                producer.flush(10)
+                print(f"[INFO] Round {n + 1}: delivered {delivery['delivered']}, failed {delivery['failed']} so far")
+            elif producer:
                 producer.flush()
                 print(f"[INFO] Round {n + 1}: sent {len(MACHINES_CONFIG)} events to '{args.topic}'")
             else:
@@ -431,7 +480,10 @@ def main():
         print("\n[INFO] Simulator stopped safely.")
     finally:
         if producer:
-            producer.close()
+            if MODE == "fabric":
+                producer.flush(10)
+            else:
+                producer.close()
         if stats:
             print("[INFO] Summary:", dict(sorted(stats.items())))
 
