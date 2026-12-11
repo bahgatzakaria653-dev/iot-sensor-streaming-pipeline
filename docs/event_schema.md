@@ -1,6 +1,6 @@
 # Event Schema
 
-> **Status: proposal.** This document describes what the simulator sends today. The team should review and agree on it, especially the stream-processing, storage and dashboard owners, before anyone builds on it. Open decisions are listed at the end.
+> **Status: in use.** This document describes what the simulator sends and how the stream-processing notebook (`processing/IoT_Spark_Processing.ipynb`) reads it. Decisions that are still open are listed at the end.
 
 ## 1. Where events are sent
 
@@ -67,26 +67,33 @@ The numbers are assumptions made for simulation. Some are informed by public dat
 
 ## 5. Status
 
-The simulator sets `status` to the worst state among the machine's sensors: `FAULT` if any sensor passes its critical limit, `WARNING` if any passes its warning limit, otherwise `RUNNING`. The processing job should recompute it from the thresholds instead of trusting this field.
+The simulator sets `status` to the worst state among the machine's sensors: `FAULT` if any sensor passes its critical limit, `WARNING` if any passes its warning limit, otherwise `RUNNING`.
+
+The processing notebook does **not** trust this field. It recomputes the status from the thresholds, and only checks that the message carries one of the three allowed words (otherwise the message is rejected as `bad_status`).
 
 ## 6. Deliberately broken messages
 
-The simulator sometimes sends bad data on purpose, to prove that validation works downstream.
+The simulator sometimes sends bad data on purpose, to prove that validation works downstream. The processing notebook puts every rejected message in `rejected_events` with a reason. The rules and their order are in [data_quality.md](data_quality.md).
 
-| Type | What is sent | Suggested rejection reason |
+| Simulator case | What is sent | Result in the notebook |
 |---|---|---|
-| `malformed_json` | Text that is not valid JSON | `parse_error` |
-| `bad_timestamp` | `timestamp` is `"not-a-time"` | `bad_timestamp` |
-| `late_event` | `timestamp` is 5 minutes in the past | `late_event` (or handled by the watermark) |
-| `null_active_sensor` | An installed sensor is `null` | `null_sensor` |
-| `wrong_data_type` | A sensor value is text instead of a number | `bad_type` |
-| `impossible_value` | A sensor value of `9999.9` | `out_of_range` |
-| `unknown_device_id` | `device_id` is `M-999` | `unknown_device` |
-| duplicate | The exact same message is sent twice (same `event_id`) | `duplicate` (drop it) |
+| `malformed_json` | Text that is not valid JSON | rejected: `parse_error` |
+| `bad_timestamp` | `timestamp` is `"not-a-time"` | rejected: `bad_timestamp` |
+| `late_event` | `timestamp` is 5 minutes in the past | rejected: `late_event` |
+| `null_active_sensor` | An installed sensor is `null` | rejected: `null_sensor` |
+| `wrong_data_type` | A sensor value is text instead of a number | rejected: `bad_type` |
+| `impossible_value` | A sensor value of `9999.9` | rejected: `out_of_range` |
+| `unknown_device_id` | `device_id` is `M-999` | rejected: `unknown_device` |
+| duplicate | The exact same message is sent twice (same `event_id`) | the second copy is dropped and not recorded |
 
-## 7. Open decisions
+The notebook also has the rules `missing_field` and `bad_status`. The simulator never produces them, and the notebook's self-test covers them.
 
-1. **Wide or long format.** The current format has one column per sensor, with `null` for missing ones (wide). The alternative is one row per sensor reading (long). The wide format is simpler and is what the code produces today.
-2. **Required sensors.** The project description asks for temperature, pressure and vibration. Some machines do not have all three: pressure is missing on M-001, M-004, M-008, M-009, and vibration is missing on M-005, M-007, M-010. Either add them, or document that the difference is intentional.
-3. **Status values.** The simulator produces only `RUNNING`, `WARNING` and `FAULT`. Should `IDLE` and `MAINTENANCE` be added?
-4. **Maximum lateness.** How old can a reading be before it is considered late (for example 2 minutes)?
+## 7. Decisions
+
+**Decided**
+- **Wide format:** one column per sensor, `null` for a sensor the machine does not have. The notebook is built on it.
+- **Maximum lateness:** a message that reaches Kafka more than 120 seconds after its event time is rejected as `late_event`.
+
+**Still open**
+1. **Required sensors.** The project description asks for temperature, pressure and vibration. Some machines do not have all three: pressure is missing on M-001, M-004, M-008, M-009, and vibration is missing on M-005, M-007, M-010. Either add them, or document that the difference is intentional.
+2. **Status values.** The simulator produces only `RUNNING`, `WARNING` and `FAULT`, and the notebook rejects any other word. If `IDLE` or `MAINTENANCE` are added, `STATUSES` in the notebook must change too.
