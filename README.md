@@ -101,16 +101,6 @@ Never commit `.env` or `fabric_kafka.json`: they contain connection strings, whi
 - Threshold values are assumptions for the simulation.
 - `n_alerts` in `agg_1min` is counted per batch, so a fault that lasts across several batches is counted again.
 
-## Team
-
-| Member | Responsibility | Name |
-|---|---|---|
-| 1 | Data source and simulator | |
-| 2 | Ingestion (Eventstream) | |
-| 3 | Spark processing | |
-| 4 | Storage | |
-| 5 | Dashboard | |
-| 6 | Integration and testing | |
 
 ## References
 
