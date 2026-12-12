@@ -1,9 +1,9 @@
 -- IoT Monitoring Pipeline
 -- PostgreSQL table definitions based on the Spark schemas supplied by the project team.
--- Run this script in the target PostgreSQL database (for example: iot_monitoring).
+-- Primary keys added so Spark can write with INSERT ... ON CONFLICT (upsert).
 
 CREATE TABLE IF NOT EXISTS clean_events (
-    event_id       TEXT,
+    event_id       TEXT PRIMARY KEY,
     device_id      TEXT,
     machine_type   TEXT,
     event_time     TIMESTAMP,
@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS rejected_events (
     kafka_time      TIMESTAMP,
     reason          TEXT,
     device_id       TEXT,
-    raw_json        TEXT
+    raw_json        TEXT,
+    PRIMARY KEY (kafka_partition, kafka_offset)
 );
 
 CREATE TABLE IF NOT EXISTS alerts (
@@ -36,7 +37,8 @@ CREATE TABLE IF NOT EXISTS alerts (
     sensor        TEXT,
     value         DOUBLE PRECISION,
     severity      TEXT,
-    alert_minute  TIMESTAMP
+    alert_minute  TIMESTAMP,
+    PRIMARY KEY (event_id, sensor)
 );
 
 CREATE TABLE IF NOT EXISTS agg_1min (
@@ -76,8 +78,7 @@ CREATE TABLE IF NOT EXISTS agg_1min (
 
     avg_torque         DOUBLE PRECISION,
     min_torque         DOUBLE PRECISION,
-    max_torque         DOUBLE PRECISION
-);
+    max_torque         DOUBLE PRECISION,
 
--- Intentionally no primary keys or unique constraints are defined yet.
--- Confirm the actual uniqueness rules and duplicate-handling strategy before adding them.
+    PRIMARY KEY (window_start, device_id)
+);
