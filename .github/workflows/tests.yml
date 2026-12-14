@@ -1,5 +1,4 @@
 
-yaml
 name: tests
 on:
   push:
