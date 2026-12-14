@@ -1,15 +1,34 @@
 # Event Schema
 
-> **Status: in use.** This document describes what the simulator sends and how the stream-processing notebook (`processing/IoT_Spark_Processing.ipynb`) reads it. Decisions that are still open are listed at the end.
+> **Status: in use.** This document describes what the simulator sends and how the stream-processing
+> notebook (`processing/IoT_Spark_Processing.ipynb`) reads it. The full agreement between the two, with
+> the validation rules and what a rejected message keeps, is [contract.md](contract.md); this page is the
+> field reference.
 
 ## 1. Where events are sent
 
+The bus is a **Microsoft Fabric Eventstream**, used through its Kafka endpoint. The simulator writes to
+the Eventstream's custom endpoint **source**, and the notebook reads from its custom endpoint
+**destination** named `spark_reader`.
+
 | Setting | Value |
 |---|---|
-| Broker | `localhost:9092` |
-| Topic | `iot.raw` (3 partitions) |
+| Bus | Fabric Eventstream, Kafka protocol |
+| Producer | `python simulator.py --mode fabric`, with `confluent-kafka` |
+| Broker, topic | the Eventstream source's **Kafka** tab, **SAS Key Authentication**: bootstrap server, topic name, connection string |
+| Producer credentials | `FABRIC_BOOTSTRAP_SERVERS`, `FABRIC_TOPIC`, `FABRIC_CONNECTION_STRING` in `.env`; the producer connects with `SASL_SSL` + `PLAIN`, username `$ConnectionString`, password = the connection string |
+| Consumer | the Eventstream destination `spark_reader`, read by the notebook with `spark.readStream.format("kafka")` |
+| Consumer credentials | `Files/fabric_kafka.json` in the Lakehouse: `bootstrap_servers`, `topic`, `connection_string`, `consumer_group` |
 | Message key | `device_id` |
-| Message value | JSON, one reading per message |
+| Message value | JSON, one reading per message, UTF-8 |
+
+Neither the connection string nor `fabric_kafka.json` belongs in the repository; both are passwords.
+`fabric_kafka.json` is in `.gitignore`.
+
+**Local development path.** A Kafka in Docker is kept for working without Fabric: `docker-compose.yml`
+starts `apache/kafka:3.8.0` on `localhost:9092`, `kafka/README.md` shows how to create the topic
+`iot.raw` with 3 partitions, and `python simulator.py --mode kafka` writes to it. That path is for
+development only. It is not what the notebook reads, and it is not reachable from Fabric.
 
 ## 2. One reading
 
@@ -24,7 +43,7 @@
 |---|---|---|---|
 | `event_id` | string (UUID) | Unique ID of the reading, used to detect duplicates | - |
 | `device_id` | string | Machine ID, `M-001` to `M-010` | - |
-| `machine_type` | string | Machine name | - |
+| `machine_type` | string | Machine name. Descriptive only; the notebook never checks it | - |
 | `timestamp` | string | Reading time, UTC, ISO-8601 with milliseconds and a trailing `Z` | - |
 | `temperature` | number | Temperature | C |
 | `vibration` | number | Vibration | mm/s |
@@ -61,7 +80,7 @@ So the processing job must know which sensors each machine has. Use `generator/s
 
 ## 4. Thresholds
 
-`generator/sensor_thresholds.csv` lists, for each machine and sensor: the normal range, warning limits, critical limits, the unit, and the physically possible range (a value outside it is broken data, not a dangerous reading). It is generated from the simulator code with `python simulator.py --export-config` (run inside `generator/`), so do not edit it by hand.
+`generator/sensor_thresholds.csv` lists, for each machine and sensor: the normal range, warning limits, critical limits, the unit, and the physically possible range (a value outside it is broken data, not a dangerous reading). It is generated from the simulator code with `python simulator.py --export-config` (run inside `generator/`), so do not edit it by hand. It has 40 rows: one per machine and sensor, four on most machines, five on M-004 and three on M-005.
 
 The numbers are assumptions made for simulation. Some are informed by public datasets and some are estimates. They are not measurements from a real factory.
 
@@ -88,12 +107,19 @@ The simulator sometimes sends bad data on purpose, to prove that validation work
 
 The notebook also has the rules `missing_field` and `bad_status`. The simulator never produces them, and the notebook's self-test covers them.
 
+Each of these cases is one of seven choices made at random when the simulator decides to send a broken record, so a run shows a mix of them rather than all seven in a fixed order.
+
 ## 7. Decisions
 
 **Decided**
 - **Wide format:** one column per sensor, `null` for a sensor the machine does not have. The notebook is built on it.
 - **Maximum lateness:** a message that reaches Kafka more than 120 seconds after its event time is rejected as `late_event`.
+- **Sensors per machine differ on purpose.** The project description asks for temperature, pressure and vibration, but a machine carries the sensors a machine of its type really has. Seven machines are missing at least one of the three: pressure is missing on M-001, M-004, M-008 and M-009, and vibration is missing on M-005, M-007 and M-010. That is documented as intentional in `generator/README.md`, and the notebook reads the sensor list from `sensor_thresholds.csv` instead of assuming all eight sensors exist.
+- **Status values are fixed at three.** `STATUSES` in the notebook holds `RUNNING`, `WARNING`, `FAULT`, and anything else is `bad_status`. Adding `IDLE` or `MAINTENANCE` means changing `STATUSES` in the notebook and the simulator together.
 
 **Still open**
-1. **Required sensors.** The project description asks for temperature, pressure and vibration. Some machines do not have all three: pressure is missing on M-001, M-004, M-008, M-009, and vibration is missing on M-005, M-007, M-010. Either add them, or document that the difference is intentional.
-2. **Status values.** The simulator produces only `RUNNING`, `WARNING` and `FAULT`, and the notebook rejects any other word. If `IDLE` or `MAINTENANCE` are added, `STATUSES` in the notebook must change too.
+1. **The Eventstream's partition count and retention are not written down anywhere.** The local topic has 3 partitions; the Eventstream's own settings live in the workspace, and nobody recorded them. This matters if the simulator is restarted and the reader has to replay.
+2. **Whether the Eventstream keeps the deliberately broken messages intact** (invalid JSON, wrong types) is
+   still listed as unconfirmed in `kafka/README.md`, but `data_quality.md` records a run on Fabric that
+   counted 5 `parse_error` and 13 `bad_type` rejections, so the broken messages do reach the notebook. The
+   line in `kafka/README.md` is out of date, not the behaviour.
