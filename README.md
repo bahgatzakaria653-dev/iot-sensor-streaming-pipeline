@@ -6,6 +6,8 @@ DEPI Graduation Capstone, Project 4.
 
 > **All data is simulated.** The operating ranges are engineering assumptions, partly informed by public datasets. They are not measurements from a real factory.
 
+![Fleet Overview page of the Power BI dashboard](dashboard/Fleet%20Overview.png)
+
 ## Architecture
 
 ![Architecture](docs/architecture.png)
@@ -20,6 +22,22 @@ Everything runs in Microsoft Fabric except the simulator, which runs as a Python
 | Storage | Fabric Lakehouse, Delta tables (Parquet files) | Clean events, rejected events, alerts and aggregates, with full history |
 | Dashboard | Power BI, on the Lakehouse SQL analytics endpoint | Live machine status, alerts and data quality |
 
+## Tech stack
+
+| Component | Version or file | Where it is used |
+|---|---|---|
+| Python 3 | `generator/requirements.txt` | The simulator |
+| `confluent-kafka` | `generator/requirements-fabric.txt` | Sending to the Fabric Eventstream (`--mode fabric`) |
+| `kafka-python` | `generator/requirements.txt` | Sending to a local Kafka (`--mode kafka`) |
+| `python-dotenv` | `generator/requirements-fabric.txt` | Reading the `FABRIC_*` variables from `.env` |
+| PySpark Structured Streaming | The Fabric notebook runtime | `processing/IoT_Spark_Processing.ipynb` |
+| Delta Lake | Written through the notebook | The four Lakehouse tables |
+| Microsoft Fabric | Eventstream + Lakehouse + notebook | The whole pipeline except the simulator |
+| Power BI Desktop | `dashboard/IoT Project.pbix` | The dashboard |
+| PostgreSQL 16 | `docker-compose.yml`, `storage/init/01_tables.sql` | The archive copy, local only |
+| Docker Compose | `docker-compose.yml` | Local Kafka, Postgres and Grafana for development |
+| `pandas`, `pyarrow`, `psycopg` | Installed by hand, see `storage/README.md` | `storage/archive_to_parquet.py` |
+
 ## How it works
 
 1. The simulator sends one JSON message per machine every 2 seconds to the Eventstream, using the Kafka protocol.
@@ -27,7 +45,10 @@ Everything runs in Microsoft Fabric except the simulator, which runs as a Python
 3. Every message gets a validation result. Valid readings go to `clean_events`, broken ones to `rejected_events` with a reason.
 4. Readings above a warning or critical limit create rows in `alerts` (at most one per machine, sensor, severity and minute).
 5. Valid readings are aggregated per machine and minute into `agg_1min`.
-6. Power BI reads the tables and refreshes automatically.
+6. Power BI reads the tables and refreshes automatically on the Fleet Overview page.
+
+The event format, the field types and the nine rejection reasons are specified in
+[docs/contract.md](docs/contract.md).
 
 ## Repository structure
 
@@ -35,12 +56,13 @@ Everything runs in Microsoft Fabric except the simulator, which runs as a Python
 generator/    Python simulator, tests, sensor_thresholds.csv
 kafka/        Eventstream setup notes and a script that checks events can be read back
 processing/   Spark notebook for Fabric
-dashboard/    Power BI dashboard (in progress)
-storage/      Storage notes
-docs/         Architecture, event schema, data-quality rules, demo script
+dashboard/    Power BI report and page screenshots
+storage/      PostgreSQL schema, Parquet archive script, notes
+docs/         Contract, architecture, event schema, data-quality rules, storage design, ADRs
 ```
 
-`docker-compose.yml` starts a local Kafka for development only. The PostgreSQL and Grafana services in that file are not part of the current design.
+`docker-compose.yml` starts a local Kafka, PostgreSQL and Grafana for development only. The pipeline does
+not use them: the bus is the Fabric Eventstream, the store is the Lakehouse, and the dashboard is Power BI.
 
 ## The four tables
 
@@ -53,34 +75,45 @@ docs/         Architecture, event schema, data-quality rules, demo script
 
 `agg_1min` is built by a second stream that reads `clean_events` with a 2-minute watermark, so it sits a couple of minutes behind the newest reading by design.
 
+## Quick start
+
+You need a Fabric workspace with a capacity or trial, and Python on the machine that runs the simulator.
+
+1. **Fabric, ingestion:** create an Eventstream with a custom endpoint **source** and a custom endpoint **destination** (see [kafka/README.md](kafka/README.md)).
+2. **Fabric, storage:** create a Lakehouse in the same workspace, then upload `generator/sensor_thresholds.csv` and your `fabric_kafka.json` to its `Files/`.
+3. **Simulator:** copy `.env.example` to `.env`, fill in the three `FABRIC_*` values from the Eventstream source's Kafka tab, then:
+   ```
+   cd generator
+   pip install -r requirements-fabric.txt
+   python simulator.py --mode fabric
+   ```
+4. **Notebook:** attach the Lakehouse, open `processing/IoT_Spark_Processing.ipynb`, run the self-test, then the one-batch cell, then the two stream cells. Follow [processing/README.md](processing/README.md).
+5. **Dashboard:** open `dashboard/IoT Project.pbix` in Power BI Desktop, point the Lakehouse connection at your workspace, and refresh. See [dashboard/README.md](dashboard/README.md).
+
+Never commit `.env` or `fabric_kafka.json`: they contain connection strings, which are passwords.
+
 ## Demo
 
 A three-minute screen recording of the pipeline running end to end: the notebook started from the top, the simulator sending readings, the tables growing, and an abnormal event on `M-004` detected and written to `alerts`.
 
 [Watch the demo recording](https://drive.google.com/file/d/1w0-g_tSvHN6WtikyJXMdhkfb5n2qjAc9/view?usp=sharing)
 
-## Quick start
-
-1. **Fabric:** create an Eventstream with a custom endpoint **source** and a custom endpoint **destination** (see [kafka/README.md](kafka/README.md)), and a Lakehouse.
-2. **Simulator:** put the source connection details in your `.env` file, then:
-   ```
-   cd generator
-   pip install -r requirements-fabric.txt
-   python simulator.py --mode fabric
-   ```
-3. **Spark notebook:** follow [processing/README.md](processing/README.md).
-4. **Dashboard:** connect Power BI to the Lakehouse SQL analytics endpoint.
-
-Never commit `.env` or `fabric_kafka.json`: they contain connection strings, which are passwords.
-
 ## Documentation
 
 | Document | Content |
 |---|---|
+| [docs/contract.md](docs/contract.md) | The data contract: fields, types, guarantees, the nine rejection reasons and their order |
 | [docs/event_schema.md](docs/event_schema.md) | Fields, units, machines and sensors, deliberately broken messages |
 | [docs/data_quality.md](docs/data_quality.md) | Validation rules, rejection reasons, how they are tested |
+| [docs/storage_design.md](docs/storage_design.md) | The live Delta path, the Postgres archive and the Parquet archive |
+| [docs/faults.md](docs/faults.md) | Every fault the simulator can produce, how to trigger it, and where it lands |
+| [docs/demo-run-sheet.md](docs/demo-run-sheet.md) | The timed run sheet for the live demo |
+| [docs/adr/](docs/adr/) | Six architecture decisions, with their consequences and alternatives |
 | [generator/README.md](generator/README.md) | Simulator options and failure scenarios |
 | [processing/README.md](processing/README.md) | Notebook, tables and how to run it |
+| [dashboard/README.md](dashboard/README.md) | The Power BI report, its pages and how to open it |
+| [kafka/README.md](kafka/README.md) | Eventstream setup and the read-back check |
+| [storage/README.md](storage/README.md) | Postgres schema, loading CSVs, the Parquet archive |
 
 ## Status
 
@@ -90,9 +123,10 @@ Never commit `.env` or `fabric_kafka.json`: they contain connection strings, whi
 | Eventstream ingestion | Done |
 | Spark processing | Done, self-test passes, verified on Fabric |
 | Storage (Lakehouse) | Done |
-| Dashboard (Power BI) | In progress |
+| Dashboard (Power BI) | Done, four pages, screenshots in `dashboard/` |
 | Data-quality rules | Done |
 | Demo of abnormal-event detection | Done, recorded (see [Demo](#demo)) |
+| Postgres and Parquet archive | Done as a manual snapshot, see [docs/storage_design.md](docs/storage_design.md) |
 
 ## Known limitations
 
@@ -100,7 +134,8 @@ Never commit `.env` or `fabric_kafka.json`: they contain connection strings, whi
 - Events arrive only while the simulator is running.
 - Threshold values are assumptions for the simulation.
 - `n_alerts` in `agg_1min` is counted per batch, so a fault that lasts across several batches is counted again.
-
+- Delivery is at-least-once, made safe by `MERGE` on natural keys. The pipeline does not claim exactly-once processing or crash safety; see [docs/adr/0003](docs/adr/0003-delivery-guarantees.md).
+- The Postgres copy of the tables is a manual snapshot, not a live replica; see [docs/storage_design.md](docs/storage_design.md).
 
 ## References
 
