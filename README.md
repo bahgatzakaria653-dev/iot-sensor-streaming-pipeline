@@ -27,7 +27,7 @@
 
 A streaming data pipeline for a simulated factory. Ten industrial machines send sensor readings continuously. The pipeline ingests them in near real time, validates them, detects threshold violations, aggregates readings over time windows, stores everything in the cloud, and shows live machine status on a dashboard.
 
-DEPI Graduation Capstone, Project 4.
+DEPI Graduation Capstone.
 
 > **All data is simulated.** The operating ranges are engineering assumptions, partly informed by public datasets. They are not measurements from a real factory.
 
